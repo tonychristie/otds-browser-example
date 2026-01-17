@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OTDS SSO Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 { margin-top: 0; color: #333; }
+    .config-form label {
+      display: block;
+      margin: 12px 0 4px;
+      font-weight: 500;
+    }
+    .config-form input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #0066cc;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 16px;
+    }
+    button:hover { background: #0052a3; }
+    .status {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 4px;
+    }
+    .status.success { background: #d4edda; color: #155724; }
+    .status.error { background: #f8d7da; color: #721c24; }
+    .status.info { background: #cce5ff; color: #004085; }
+    pre {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 4px;
+      overflow-x: auto;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OTDS SSO Demo</h1>
+
+    <div id="config-section" class="config-form">
+      <p>Configure your OTDS settings:</p>
+
+      <label for="otdsUrl">OTDS URL</label>
+      <input type="text" id="otdsUrl" placeholder="https://otds.example.com/otdsws">
+
+      <label for="clientId">Client ID</label>
+      <input type="text" id="clientId" placeholder="my-application">
+
+      <label for="redirectUri">Redirect URI</label>
+      <input type="text" id="redirectUri" placeholder="https://myapp.example.com">
+
+      <button onclick="initiateLogin()">Login with OTDS</button>
+    </div>
+
+    <div id="status"></div>
+  </div>
+
+  <script type="module">
+    import { OtdsSso } from './src/otds-sso.js';
+
+    // Load saved config
+    const savedConfig = JSON.parse(localStorage.getItem('otds_demo_config') || '{}');
+    if (savedConfig.otdsUrl) document.getElementById('otdsUrl').value = savedConfig.otdsUrl;
+    if (savedConfig.clientId) document.getElementById('clientId').value = savedConfig.clientId;
+    if (savedConfig.redirectUri) document.getElementById('redirectUri').value = savedConfig.redirectUri;
+
+    // Set default redirect URI to current page
+    if (!savedConfig.redirectUri) {
+      document.getElementById('redirectUri').value = window.location.origin + window.location.pathname;
+    }
+
+    function showStatus(message, type = 'info') {
+      document.getElementById('status').innerHTML = `<div class="status ${type}">${message}</div>`;
+    }
+
+    // Check if returning from OTDS
+    if (window.location.hash) {
+      const config = JSON.parse(localStorage.getItem('otds_demo_config') || '{}');
+      if (config.otdsUrl) {
+        const sso = new OtdsSso(config);
+        const result = sso.handleReturn();
+
+        if (result.token) {
+          showStatus(`
+            <strong>Authentication Successful!</strong><br><br>
+            <strong>Token:</strong><br>
+            <pre>${result.token}</pre>
+            <p><small>Token has been extracted and URL hash cleared.</small></p>
+          `, 'success');
+          document.getElementById('config-section').style.display = 'none';
+        } else if (result.error?.hasError) {
+          showStatus(`
+            <strong>Authentication Error</strong><br><br>
+            <strong>Error:</strong> ${result.error.error}<br>
+            ${result.error.description ? `<strong>Description:</strong> ${result.error.description}` : ''}
+          `, 'error');
+        } else if (result.authFailedSilently) {
+          showStatus(`
+            <strong>Authentication Failed</strong><br><br>
+            OTDS returned without a token or error. This may indicate:
+            <ul>
+              <li>User cancelled the login</li>
+              <li>User account not registered in OTDS</li>
+              <li>OTDS configuration issue</li>
+            </ul>
+          `, 'error');
+        }
+      }
+    }
+
+    window.initiateLogin = function() {
+      const config = {
+        otdsUrl: document.getElementById('otdsUrl').value,
+        clientId: document.getElementById('clientId').value,
+        redirectUri: document.getElementById('redirectUri').value,
+      };
+
+      if (!config.otdsUrl || !config.clientId || !config.redirectUri) {
+        showStatus('Please fill in all configuration fields.', 'error');
+        return;
+      }
+
+      // Save config for return
+      localStorage.setItem('otds_demo_config', JSON.stringify(config));
+
+      const sso = new OtdsSso(config);
+
+      showStatus(`
+        <strong>Redirecting to OTDS...</strong><br><br>
+        <strong>Login URL:</strong><br>
+        <pre>${sso.buildLoginUrl()}</pre>
+      `, 'info');
+
+      // Redirect after brief delay to show the URL
+      setTimeout(() => sso.redirectToLogin(), 1500);
+    };
+  </script>
+</body>
+</html>
