@@ -18,6 +18,11 @@
     "opentext"
   ],
   "license": "MIT",
+  "author": "Tony Christie <tony.christie@spirecentral.com> (https://www.spirecentral.com)" ,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tonychristie/otds-browser-example"
+  },
   "devDependencies": {
     "typescript": "^5.3.0",
     "vitest": "^2.0.0",
